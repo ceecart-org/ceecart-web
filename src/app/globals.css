@@ -1383,6 +1383,12 @@ img {
   .cc-actions {
     gap: 12px;
   }
+  .cc-hide-mobile {
+    display: none;
+  }
+  .cc-show-mobile {
+    display: inline;
+  }
   .cc-mainhead {
     gap: 20px;
   }
@@ -1391,7 +1397,11 @@ img {
   }
 }
 
-.cc-mobile-header-tools,
+.cc-show-mobile {
+  display: none;
+}
+
+.cc-mobile-icon-btn,
 .cc-mobile-menu-btn,
 .cc-bottom-nav {
   display: none;
@@ -1485,7 +1495,7 @@ img {
   z-index: 80;
   background: rgba(15, 25, 20, 0.48);
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .cc-mobile-drawer {
@@ -1495,7 +1505,7 @@ img {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  box-shadow: -8px 0 30px rgba(0, 0, 0, 0.16);
+  box-shadow: 8px 0 30px rgba(0, 0, 0, 0.16);
 }
 
 .cc-mobile-drawer-head {
@@ -1594,17 +1604,27 @@ img {
   .cc-top .wrap > div:last-child {
     display: none;
   }
+  .cc-hide-mobile {
+    display: none;
+  }
+  .cc-show-mobile {
+    display: inline;
+  }
   .cc-mainhead {
-    flex-wrap: nowrap;
-    gap: 10px;
+    display: grid;
+    grid-template-columns: 40px 1fr 40px;
+    align-items: center;
+    gap: 8px;
     min-height: 58px;
-    padding: 10px 16px 10px 20px;
+    padding: 10px 14px;
   }
   .cc-search-wrap {
     display: none;
   }
   .cc-logo {
-    width: 108px;
+    width: 112px;
+    justify-self: center;
+    justify-content: center;
     align-items: center;
   }
   .cc-logo img {
@@ -1615,23 +1635,21 @@ img {
   .cc-actions {
     display: none;
   }
-  .cc-mobile-header-tools {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-left: auto;
-  }
   .cc-mobile-icon-btn,
   .cc-mobile-menu-btn {
     display: grid;
     place-items: center;
-    width: 38px;
-    height: 38px;
-    border: 1px solid var(--line);
+    width: 40px;
+    height: 40px;
+    border: 0;
     border-radius: 10px;
-    background: var(--white);
+    background: transparent;
     color: var(--ink);
     cursor: pointer;
+    padding: 0;
+  }
+  .cc-mobile-icon-btn {
+    justify-self: end;
   }
   .cc-mobile-search-panel {
     position: relative;

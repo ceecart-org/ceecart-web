@@ -123,6 +123,19 @@ export function StoreHeader() {
   return (
     <header className="cc-head">
       <div className="wrap cc-mainhead">
+        <button
+          type="button"
+          className="cc-mobile-menu-btn"
+          onClick={() => {
+            setMobileSearchOpen(false);
+            setMobileMenuOpen(true);
+          }}
+          aria-label="Open menu"
+          aria-expanded={mobileMenuOpen}
+        >
+          <Menu size={24} strokeWidth={2.1} />
+        </button>
+
         <Link className="cc-logo" href="/" aria-label="Ceecart Megastore home">
           <Image
             src="/images/ceecart-logo.png"
@@ -178,29 +191,15 @@ export function StoreHeader() {
           </button>
         </div>
 
-        <div className="cc-mobile-header-tools">
-          <button
-            type="button"
-            className="cc-mobile-icon-btn"
-            onClick={() => setMobileSearchOpen((v) => !v)}
-            aria-label="Search products"
-            aria-expanded={mobileSearchOpen}
-          >
-            {mobileSearchOpen ? <X size={20} strokeWidth={2.1} /> : <Search size={20} strokeWidth={2.1} />}
-          </button>
-          <button
-            type="button"
-            className="cc-mobile-menu-btn"
-            onClick={() => {
-              setMobileSearchOpen(false);
-              setMobileMenuOpen(true);
-            }}
-            aria-label="Open menu"
-            aria-expanded={mobileMenuOpen}
-          >
-            <Menu size={22} strokeWidth={2.1} />
-          </button>
-        </div>
+        <button
+          type="button"
+          className="cc-mobile-icon-btn"
+          onClick={() => setMobileSearchOpen((v) => !v)}
+          aria-label="Search products"
+          aria-expanded={mobileSearchOpen}
+        >
+          {mobileSearchOpen ? <X size={22} strokeWidth={2.1} /> : <Search size={22} strokeWidth={2.1} />}
+        </button>
       </div>
 
       {mobileSearchOpen ? (

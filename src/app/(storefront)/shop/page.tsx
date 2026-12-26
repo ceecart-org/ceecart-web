@@ -1,9 +1,10 @@
 import type { Metadata } from 'next';
 import {
-  getVisibleCategories,
-  listPublicProducts,
-  type ProductSortOption,
-} from '@/lib/services/storefront-service';
+  getCachedProductList,
+  getCachedUnder299Check,
+  getCachedVisibleCategories,
+} from '@/lib/services/storefront-cache';
+import type { ProductSortOption } from '@/lib/services/storefront-service';
 import { CatalogBrowser } from '@/components/storefront/CatalogBrowser';
 
 export const dynamic = 'force-dynamic';
@@ -32,16 +33,16 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
       : 'default';
 
   const [categories, productsRes, under299Res] = await Promise.all([
-    getVisibleCategories().catch(() => []),
-    listPublicProducts({
-      categorySlug: params.category,
-      query: params.q,
-      maxPricePaise: Number.isFinite(maxPricePaise) ? maxPricePaise : undefined,
-      dealsOnly: params.deals === 'true',
+    getCachedVisibleCategories().catch(() => []),
+    getCachedProductList(
+      params.category,
+      params.q,
+      Number.isFinite(maxPricePaise) ? maxPricePaise : undefined,
+      params.deals === 'true',
       sort,
-      limit: 50,
-    }).catch(() => ({ items: [], total: 0, page: 1, limit: 50 })),
-    listPublicProducts({ maxPricePaise: 29900, limit: 1 }).catch(() => ({
+      50,
+    ).catch(() => ({ items: [], total: 0, page: 1, limit: 50 })),
+    getCachedUnder299Check().catch(() => ({
       items: [],
       total: 0,
       page: 1,
