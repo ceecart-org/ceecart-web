@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getProductBySlug, listPublicProducts } from '@/lib/services/storefront-service';
+import {
+  getCachedProductDetail,
+  getCachedProductList,
+} from '@/lib/services/storefront-cache';
 import { ProductDetailClient } from '@/components/storefront/ProductDetailClient';
 import { ProductCard } from '@/components/storefront/ProductCard';
 
@@ -13,7 +16,7 @@ interface ProductPageProps {
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProductBySlug(slug).catch(() => null);
+  const product = await getCachedProductDetail(slug).catch(() => null);
   if (!product) {
     return { title: 'Product not found' };
   }
@@ -25,15 +28,19 @@ export async function generateMetadata({ params }: ProductPageProps): Promise<Me
 
 export default async function ProductDetailPage({ params }: ProductPageProps) {
   const { slug } = await params;
-  const product = await getProductBySlug(slug).catch(() => null);
+  const product = await getCachedProductDetail(slug).catch(() => null);
   if (!product) {
     notFound();
   }
 
-  const relatedRes = await listPublicProducts({
-    categorySlug: product.categorySlug,
-    limit: 6,
-  }).catch(() => ({ items: [], total: 0, page: 1, limit: 6 }));
+  const relatedRes = await getCachedProductList(
+    product.categorySlug,
+    undefined,
+    undefined,
+    false,
+    'default',
+    6,
+  ).catch(() => ({ items: [], total: 0, page: 1, limit: 6 }));
 
   const related = relatedRes.items.filter((p) => p.id !== product.id).slice(0, 6);
 

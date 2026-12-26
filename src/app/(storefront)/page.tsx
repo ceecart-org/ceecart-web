@@ -55,10 +55,11 @@ export default async function HomePage() {
           <div className="cc-section-head">
             <div>
               <h2>Shop by category</h2>
-              <p>Everything you need, all in one place.</p>
+              <p className="cc-hide-mobile">Everything you need, all in one place.</p>
             </div>
             <Link className="cc-linkbtn" href="/categories">
-              View all categories →
+              <span className="cc-hide-mobile">View all categories →</span>
+              <span className="cc-show-mobile">View all →</span>
             </Link>
           </div>
           <CategorySlider categories={topCategories} />

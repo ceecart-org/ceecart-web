@@ -2,11 +2,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Package } from 'lucide-react';
 import {
-  getCategoryBySlug,
-  getVisibleCategories,
-  listPublicProducts,
-  type ProductSortOption,
-} from '@/lib/services/storefront-service';
+  getCachedCategoryBySlug,
+  getCachedProductList,
+  getCachedVisibleCategories,
+} from '@/lib/services/storefront-cache';
+import type { ProductSortOption } from '@/lib/services/storefront-service';
 import { CategoryFilterSidebar } from '@/components/storefront/CategoryFilterSidebar';
 import { ProductCard } from '@/components/storefront/ProductCard';
 
@@ -19,7 +19,7 @@ interface CategoryPageProps {
 
 export async function generateMetadata({ params }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const cat = await getCategoryBySlug(slug).catch(() => null);
+  const cat = await getCachedCategoryBySlug(slug).catch(() => null);
   return {
     title: cat ? cat.name : 'Category',
     description: cat?.description ?? `Browse ${cat?.name ?? slug} products on CeeCart Megastore.`,
@@ -35,8 +35,8 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
       : 'default';
 
   const [visitedCategory, allCategories] = await Promise.all([
-    getCategoryBySlug(slug).catch(() => null),
-    getVisibleCategories().catch(() => []),
+    getCachedCategoryBySlug(slug).catch(() => null),
+    getCachedVisibleCategories().catch(() => []),
   ]);
 
   // If the user navigated directly to a subcategory slug, anchor the sidebar to its parent category
@@ -54,11 +54,14 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
   const filterSlug = activeSubSlug || parentCategory?.slug || slug;
 
-  const productsRes = await listPublicProducts({
-    categorySlug: filterSlug,
+  const productsRes = await getCachedProductList(
+    filterSlug,
+    undefined,
+    undefined,
+    false,
     sort,
-    limit: 48,
-  }).catch(() => ({ items: [], total: 0, page: 1, limit: 48 }));
+    48,
+  ).catch(() => ({ items: [], total: 0, page: 1, limit: 48 }));
 
   const parentTitle = parentCategory?.name ?? slug.replace(/-/g, ' ');
   const activeSub = subcategories.find((s) => s.slug === activeSubSlug);
