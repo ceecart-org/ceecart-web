@@ -3,13 +3,21 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowRight, CheckCircle2, Package, Plus, ShieldCheck, ShoppingBag, Truck } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Package, Plus, ShieldCheck, ShoppingBag, Star, Truck } from 'lucide-react';
 import type { PublicProductDetail } from '@/lib/services/storefront-service';
+import type { PublicProductReview } from '@/lib/services/review-service';
 import { CloudinaryImage } from '@/components/storefront/CloudinaryImage';
 import { useStorefront } from '@/components/storefront/StorefrontContext';
+import { MIN_ORDER_CHECKOUT_PAISE } from '@/lib/utils/checkout-pricing';
 import { formatINR } from '@/lib/utils/money';
 
-export function ProductDetailClient({ product }: { product: PublicProductDetail }) {
+export function ProductDetailClient({
+  product,
+  reviews = [],
+}: {
+  product: PublicProductDetail;
+  reviews?: PublicProductReview[];
+}) {
   const router = useRouter();
   const { addToCart, loadingCart } = useStorefront();
   const [buyingNow, setBuyingNow] = useState(false);
@@ -35,9 +43,11 @@ export function ProductDetailClient({ product }: { product: PublicProductDetail 
   const savingsPaise = Math.max(0, activeMrp - activePrice);
 
   const activeImage = product.images[selectedImageIdx] ?? product.images[0] ?? null;
+  const lineTotalPaise = activePrice * quantity;
+  const meetsDirectCheckoutMin = lineTotalPaise >= MIN_ORDER_CHECKOUT_PAISE;
 
   const handleDirectCheckout = async () => {
-    if (activeStock <= 0 || buyingNow) return;
+    if (activeStock <= 0 || buyingNow || !meetsDirectCheckoutMin) return;
     setBuyingNow(true);
     try {
       await addToCart(product.id, selectedVariantId, quantity);
@@ -191,7 +201,7 @@ export function ProductDetailClient({ product }: { product: PublicProductDetail 
             <button
               type="button"
               className="cc-pdp-btn cc-pdp-btn-checkout"
-              disabled={activeStock <= 0 || loadingCart || buyingNow}
+              disabled={activeStock <= 0 || loadingCart || buyingNow || !meetsDirectCheckoutMin}
               onClick={() => void handleDirectCheckout()}
             >
               <ShoppingBag size={18} strokeWidth={2.1} />
@@ -199,6 +209,17 @@ export function ProductDetailClient({ product }: { product: PublicProductDetail 
               <ArrowRight size={16} strokeWidth={2.2} />
             </button>
           </div>
+
+          {!meetsDirectCheckoutMin ? (
+            <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: '#b42318', fontWeight: 600 }}>
+              Minimum order {formatINR(MIN_ORDER_CHECKOUT_PAISE)} required for checkout &amp; free
+              delivery. Increase quantity or add to cart to combine items.
+            </p>
+          ) : (
+            <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: 'var(--green)', fontWeight: 600 }}>
+              Eligible for free delivery!
+            </p>
+          )}
         </div>
 
         <div className="cc-pdp-trust">
@@ -216,6 +237,39 @@ export function ProductDetailClient({ product }: { product: PublicProductDetail 
           <h2>Product details</h2>
           <p>{product.description}</p>
         </div>
+
+        {reviews.length > 0 ? (
+          <div className="cc-pdp-desc">
+            <h2>Customer reviews</h2>
+            <div style={{ display: 'grid', gap: '10px', marginTop: '8px' }}>
+              {reviews.map((rev) => (
+                <div
+                  key={rev.id}
+                  style={{
+                    border: '1px solid var(--line)',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    background: '#f9fbf9',
+                    display: 'grid',
+                    gap: '6px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                    <strong style={{ fontSize: '13.5px', color: 'var(--ink)' }}>{rev.reviewerName}</strong>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#d97706', fontSize: '13px', fontWeight: 700 }}>
+                      {Array.from({ length: rev.rating }, (_, i) => (
+                        <Star key={i} size={14} fill="#f59e0b" color="#f59e0b" />
+                      ))}
+                    </span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: '13.5px', lineHeight: 1.55, color: 'var(--muted)' }}>
+                    {rev.reviewText}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

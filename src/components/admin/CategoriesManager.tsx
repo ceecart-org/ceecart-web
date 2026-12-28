@@ -3,6 +3,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Layers, Plus } from 'lucide-react';
+import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
 import { AdminImageUploader } from '@/components/admin/AdminImageUploader';
 import { CloudinaryImage } from '@/components/storefront/CloudinaryImage';
 
@@ -140,16 +141,25 @@ export function CategoriesManager({ initialCategories }: { initialCategories: Ca
     await reload();
   };
 
+  const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
   const handleDelete = async (id: number) => {
-    if (editingId === id) resetForm();
-    const res = await fetch(`/api/admin/categories/${id}`, { method: 'DELETE' });
-    if (!res.ok) {
-      const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-      setMsg({ type: 'error', text: json.error?.message ?? 'Failed to delete category' });
-      return;
+    setDeleting(true);
+    try {
+      if (editingId === id) resetForm();
+      const res = await fetch(`/api/admin/categories/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        setMsg({ type: 'error', text: json.error?.message ?? 'Failed to delete category' });
+        return;
+      }
+      setMsg({ type: 'success', text: 'Category deleted.' });
+      await reload();
+    } finally {
+      setDeleting(false);
+      setDeleteTargetId(null);
     }
-    setMsg({ type: 'success', text: 'Category deleted.' });
-    await reload();
   };
 
   return (
@@ -358,7 +368,7 @@ export function CategoriesManager({ initialCategories }: { initialCategories: Ca
                         <button type="button" className="cc-linkbtn" onClick={() => void toggleActive(c.id, c.is_active)}>
                           {c.is_active === 1 ? 'Hide' : 'Show'}
                         </button>
-                        <button type="button" className="cc-linkbtn" style={{ color: '#b42318' }} onClick={() => void handleDelete(c.id)}>
+                        <button type="button" className="cc-linkbtn" style={{ color: '#b42318' }} onClick={() => setDeleteTargetId(c.id)}>
                           Delete
                         </button>
                       </div>
@@ -370,6 +380,19 @@ export function CategoriesManager({ initialCategories }: { initialCategories: Ca
           </div>
         )}
       </div>
+
+      <AdminConfirmModal
+        open={deleteTargetId !== null}
+        title="Delete category?"
+        message="This category will be removed from the catalog. Categories with active products or subcategories cannot be deleted."
+        confirmLabel="Delete category"
+        variant="danger"
+        busy={deleting}
+        onConfirm={() => {
+          if (deleteTargetId !== null) void handleDelete(deleteTargetId);
+        }}
+        onCancel={() => setDeleteTargetId(null)}
+      />
     </>
   );
 }

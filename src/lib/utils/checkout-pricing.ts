@@ -1,3 +1,5 @@
+export const MIN_ORDER_CHECKOUT_PAISE = 39900; // ₹399.00 minimum order for checkout & free delivery
+
 export interface PublicCheckoutConfig {
   codEnabled: boolean;
   mandatoryAdvanceEnabled: boolean;
@@ -24,17 +26,19 @@ export function calculateCheckoutBreakdown(
   payableNowPaise: number;
   codEligible: boolean;
   codIneligibleReason: string | null;
+  meetsMinimumOrder: boolean;
+  minimumOrderPaise: number;
+  shortfallPaise: number;
 } {
+  const meetsMinimumOrder = subtotalPaise >= MIN_ORDER_CHECKOUT_PAISE;
+  const shortfallPaise = Math.max(0, MIN_ORDER_CHECKOUT_PAISE - subtotalPaise);
+
+  // Orders at or above ₹399 always receive free shipping/delivery
   let shippingPaise = 0;
-  if (config.shippingEnabled && config.flatRatePaise > 0) {
-    if (
-      config.freeShippingThresholdPaise > 0 &&
-      subtotalPaise >= config.freeShippingThresholdPaise
-    ) {
-      shippingPaise = 0;
-    } else {
-      shippingPaise = config.flatRatePaise;
-    }
+  if (meetsMinimumOrder) {
+    shippingPaise = 0;
+  } else if (config.shippingEnabled && config.flatRatePaise > 0) {
+    shippingPaise = config.flatRatePaise;
   }
 
   const totalPaise = subtotalPaise + shippingPaise;
@@ -61,6 +65,9 @@ export function calculateCheckoutBreakdown(
       payableNowPaise: totalPaise,
       codEligible,
       codIneligibleReason,
+      meetsMinimumOrder,
+      minimumOrderPaise: MIN_ORDER_CHECKOUT_PAISE,
+      shortfallPaise,
     };
   }
 
@@ -83,5 +90,8 @@ export function calculateCheckoutBreakdown(
     payableNowPaise: codAdvancePaise,
     codEligible,
     codIneligibleReason,
+    meetsMinimumOrder,
+    minimumOrderPaise: MIN_ORDER_CHECKOUT_PAISE,
+    shortfallPaise,
   };
 }

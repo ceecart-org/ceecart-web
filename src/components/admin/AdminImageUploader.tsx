@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import { Upload, X } from 'lucide-react';
+import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
 import { CloudinaryImage } from '@/components/storefront/CloudinaryImage';
 
 interface AdminImageUploaderProps {
@@ -112,6 +113,7 @@ export function AdminImageUploader({
   const [uploading, setUploading] = useState(false);
   const [uploadedPreviewUrl, setUploadedPreviewUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false);
   const activePreview = uploadedPreviewUrl ?? (value ? previewImageUrl : null);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -249,11 +251,7 @@ export function AdminImageUploader({
               type="button"
               className="cc-linkbtn"
               style={{ color: '#b42318', fontSize: '12px' }}
-              onClick={() => {
-                onChange('');
-                setUploadedPreviewUrl(null);
-                setStatusText(null);
-              }}
+              onClick={() => setRemoveConfirmOpen(true)}
             >
               <X size={14} /> Remove
             </button>
@@ -309,6 +307,21 @@ export function AdminImageUploader({
           {error}
         </div>
       ) : null}
+
+      <AdminConfirmModal
+        open={removeConfirmOpen}
+        title="Remove image?"
+        message="This will clear the selected image from this form. Save changes to update the database."
+        confirmLabel="Remove image"
+        variant="danger"
+        onConfirm={() => {
+          onChange('');
+          setUploadedPreviewUrl(null);
+          setStatusText(null);
+          setRemoveConfirmOpen(false);
+        }}
+        onCancel={() => setRemoveConfirmOpen(false)}
+      />
     </div>
   );
 }

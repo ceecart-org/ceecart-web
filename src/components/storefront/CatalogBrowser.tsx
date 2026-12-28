@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { PackageSearch, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, PackageSearch, SlidersHorizontal, X } from 'lucide-react';
 import type { PublicCategory, PublicProductSummary } from '@/lib/services/storefront-service';
 import { ProductCard } from '@/components/storefront/ProductCard';
 
@@ -16,6 +16,8 @@ interface CatalogBrowserProps {
   showCategoryFilters?: boolean;
   filterDrawerMode?: boolean;
 }
+
+const PAGE_SIZE = 20;
 
 const SORT_OPTIONS: Array<{
   value: 'default' | 'price_asc' | 'price_desc' | 'discount';
@@ -41,21 +43,56 @@ export function CatalogBrowser({
   const [sort, setSort] = useState<'default' | 'price_asc' | 'price_desc' | 'discount'>(
     initialSort,
   );
+  const [currentPage, setCurrentPage] = useState(1);
   const [filterOpen, setFilterOpen] = useState(false);
+
+  const initialExpandedParent = useMemo(() => {
+    if (!initialCategorySlug || initialCategorySlug === 'all') return null;
+    const match = categories.find((c) => c.slug === initialCategorySlug);
+    if (!match) return null;
+    return match.parentId ?? match.id;
+  }, [categories, initialCategorySlug]);
+
+  const [expandedCatId, setExpandedCatId] = useState<number | null>(initialExpandedParent);
 
   const mainCategories = useMemo(
     () => categories.filter((c) => c.parentId === null && c.productCount > 0),
     [categories],
   );
 
+  const subcategoriesByParent = useMemo(() => {
+    const map = new Map<number, PublicCategory[]>();
+    for (const c of categories) {
+      if (c.parentId !== null) {
+        const list = map.get(c.parentId) ?? [];
+        list.push(c);
+        map.set(c.parentId, list);
+      }
+    }
+    return map;
+  }, [categories]);
+
   const topCategories = useMemo(() => mainCategories.slice(0, 5), [mainCategories]);
+
+  const selectedCategoryObj = useMemo(
+    () => categories.find((c) => c.slug === selectedSlug) ?? null,
+    [categories, selectedSlug],
+  );
 
   const filtered = useMemo(() => {
     let list = [...initialProducts];
     if (selectedSlug === 'under-299') {
       list = list.filter((p) => p.sellingPricePaise < 29900);
     } else if (selectedSlug !== 'all') {
-      list = list.filter((p) => p.categorySlug === selectedSlug);
+      list = list.filter(
+        (p) =>
+          p.categorySlug === selectedSlug ||
+          p.subcategorySlug === selectedSlug ||
+          (selectedCategoryObj
+            ? p.categoryId === selectedCategoryObj.id ||
+              p.subcategoryId === selectedCategoryObj.id
+            : false),
+      );
     }
 
     if (sort === 'price_asc') {
@@ -67,9 +104,272 @@ export function CatalogBrowser({
     }
 
     return list;
-  }, [initialProducts, selectedSlug, sort]);
+  }, [initialProducts, selectedSlug, selectedCategoryObj, sort]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginated = useMemo(() => {
+    if (!filterDrawerMode) return filtered;
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, filterDrawerMode, safePage]);
+
+  const selectCategory = (slug: string, onSelect?: () => void) => {
+    setSelectedSlug(slug);
+    setCurrentPage(1);
+    onSelect?.();
+  };
+
+  const selectSort = (nextSort: 'default' | 'price_asc' | 'price_desc' | 'discount', onSelect?: () => void) => {
+    setSort(nextSort);
+    setCurrentPage(1);
+    onSelect?.();
+  };
+
+  const goToPage = (page: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, page));
+    setCurrentPage(clamped);
+    const el = document.getElementById('catalog');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   const activeFilterCount = (selectedSlug !== 'all' ? 1 : 0) + (sort !== 'default' ? 1 : 0);
+
+  const renderShopFilterContent = (onSelect?: () => void) => (
+    <div className="cc-catpage-filter-box">
+      <div className="cc-catpage-filter-group">
+        <h3>Categories</h3>
+        <div className="cc-shop-filter-list">
+          <button
+            type="button"
+            className={selectedSlug === 'all' ? 'on' : ''}
+            onClick={() => selectCategory('all', onSelect)}
+          >
+            <span>All products</span>
+          </button>
+
+          {mainCategories.map((cat) => {
+            const subs = subcategoriesByParent.get(cat.id) ?? [];
+            const isOpen = expandedCatId === cat.id;
+            const isParentActive = selectedSlug === cat.slug;
+            return (
+              <div key={cat.id} className="cc-shop-cat-group">
+                <div className={`cc-shop-acc-row ${isParentActive ? 'on' : ''}`}>
+                  <button
+                    type="button"
+                    className={`cc-shop-acc-main ${isParentActive ? 'on' : ''}`}
+                    onClick={() => {
+                      if (subs.length > 0) {
+                        setExpandedCatId((prev) => (prev === cat.id ? null : cat.id));
+                      }
+                      selectCategory(cat.slug, subs.length === 0 ? onSelect : undefined);
+                    }}
+                  >
+                    <span>{cat.name}</span>
+                  </button>
+                  {subs.length > 0 ? (
+                    <button
+                      type="button"
+                      className={`cc-shop-acc-chev ${isOpen ? 'open' : ''} ${isParentActive ? 'on' : ''}`}
+                      aria-label={`Toggle ${cat.name} subcategories`}
+                      aria-expanded={isOpen}
+                      onClick={() => setExpandedCatId((prev) => (prev === cat.id ? null : cat.id))}
+                    >
+                      <ChevronDown size={15} />
+                    </button>
+                  ) : null}
+                </div>
+
+                {subs.length > 0 && isOpen ? (
+                  <div className="cc-shop-sublist">
+                    {subs.map((sub) => (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        className={`cc-shop-subbtn ${selectedSlug === sub.slug ? 'on' : ''}`}
+                        onClick={() => selectCategory(sub.slug, onSelect)}
+                      >
+                        <span>{sub.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="cc-catpage-filter-divider" />
+
+      <div className="cc-catpage-filter-group">
+        <h3>Sort by</h3>
+        <div className="cc-shop-filter-list">
+          {SORT_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              className={sort === opt.value ? 'on' : ''}
+              onClick={() => selectSort(opt.value, onSelect)}
+            >
+              <span>{opt.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  if (filterDrawerMode) {
+    const startIdx = filtered.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+    const endIdx = Math.min(filtered.length, safePage * PAGE_SIZE);
+
+    return (
+      <section className="cc-section" id="catalog" style={{ marginTop: '12px' }}>
+        <div className="cc-catpage-layout">
+          <aside className="cc-catpage-sidebar cc-shop-sidebar" aria-label="Shop filters">
+            {renderShopFilterContent()}
+          </aside>
+
+          <div>
+            <div className="cc-section-head" style={{ marginBottom: '16px' }}>
+              <div>
+                <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 800 }}>{heading}</h1>
+                <p>
+                  {filtered.length === 0
+                    ? 'No products match the current selection.'
+                    : `Showing ${startIdx}–${endIdx} of ${filtered.length} product${filtered.length === 1 ? '' : 's'}`}
+                </p>
+              </div>
+
+              {activeFilterCount > 0 ? (
+                <button
+                  type="button"
+                  className="cc-linkbtn"
+                  onClick={() => {
+                    setSelectedSlug('all');
+                    setSort('default');
+                    setCurrentPage(1);
+                  }}
+                >
+                  Reset filters
+                </button>
+              ) : null}
+            </div>
+
+            {paginated.length === 0 ? (
+              <div className="cc-empty">
+                <PackageSearch size={38} color="var(--green)" style={{ margin: '0 auto' }} />
+                <h3>No products match this filter</h3>
+                <p>Try selecting another category or clearing your active filters.</p>
+              </div>
+            ) : (
+              <>
+                <div className="cc-catpage-products">
+                  {paginated.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
+                </div>
+
+                {totalPages > 1 ? (
+                  <nav className="cc-pagination" aria-label="Product pagination">
+                    <button
+                      type="button"
+                      className="cc-page-btn"
+                      disabled={safePage <= 1}
+                      onClick={() => goToPage(safePage - 1)}
+                    >
+                      <ChevronLeft size={16} />
+                      <span>Prev</span>
+                    </button>
+
+                    <div className="cc-page-numbers">
+                      {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((page) => (
+                        <button
+                          key={page}
+                          type="button"
+                          className={`cc-page-num ${page === safePage ? 'on' : ''}`}
+                          onClick={() => goToPage(page)}
+                          aria-current={page === safePage ? 'page' : undefined}
+                        >
+                          {page}
+                        </button>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      className="cc-page-btn"
+                      disabled={safePage >= totalPages}
+                      onClick={() => goToPage(safePage + 1)}
+                    >
+                      <span>Next</span>
+                      <ChevronRight size={16} />
+                    </button>
+                  </nav>
+                ) : null}
+              </>
+            )}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="cc-mobile-filter-fab"
+          onClick={() => setFilterOpen(true)}
+          aria-label="Open filters"
+        >
+          <SlidersHorizontal size={16} strokeWidth={2.2} />
+          <span>Filter{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
+        </button>
+
+        {filterOpen ? (
+          <div
+            className="cc-mobile-filter-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Shop filters"
+          >
+            <div className="cc-mobile-filter-sheet">
+              <div className="cc-mobile-filter-head">
+                <h2>Filters &amp; Sort</h2>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  {activeFilterCount > 0 ? (
+                    <button
+                      type="button"
+                      className="cc-linkbtn"
+                      onClick={() => {
+                        setSelectedSlug('all');
+                        setSort('default');
+                        setCurrentPage(1);
+                        setFilterOpen(false);
+                      }}
+                    >
+                      Reset
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="cc-mobile-close"
+                    onClick={() => setFilterOpen(false)}
+                    aria-label="Close filters"
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+              </div>
+
+              <div className="cc-mobile-filter-body">
+                {renderShopFilterContent(() => setFilterOpen(false))}
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </section>
+    );
+  }
 
   return (
     <section className="cc-section" id="catalog">
@@ -83,31 +383,7 @@ export function CatalogBrowser({
           </p>
         </div>
 
-        {filterDrawerMode ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            {activeFilterCount > 0 ? (
-              <button
-                type="button"
-                className="cc-linkbtn"
-                onClick={() => {
-                  setSelectedSlug('all');
-                  setSort('default');
-                }}
-              >
-                Reset
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="cc-btn outline"
-              style={{ padding: '8px 16px', fontSize: '13.5px' }}
-              onClick={() => setFilterOpen(true)}
-            >
-              <SlidersHorizontal size={16} />
-              <span>Filter{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
-            </button>
-          </div>
-        ) : selectedSlug !== 'all' || sort !== 'default' ? (
+        {selectedSlug !== 'all' || sort !== 'default' ? (
           <button
             type="button"
             className="cc-linkbtn"
@@ -125,7 +401,7 @@ export function CatalogBrowser({
         )}
       </div>
 
-      {!filterDrawerMode && initialProducts.length > 0 ? (
+      {initialProducts.length > 0 ? (
         <div className="cc-filters">
           {showCategoryFilters ? (
             <>
@@ -189,163 +465,6 @@ export function CatalogBrowser({
           ))}
         </div>
       )}
-
-      {filterDrawerMode ? (
-        <button
-          type="button"
-          className="cc-mobile-filter-fab"
-          onClick={() => setFilterOpen(true)}
-          aria-label="Open filters"
-        >
-          <SlidersHorizontal size={16} strokeWidth={2.2} />
-          <span>Filter{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
-        </button>
-      ) : null}
-
-      {filterDrawerMode && filterOpen ? (
-        <>
-          <div className="cc-overlay" onClick={() => setFilterOpen(false)} aria-hidden="true" />
-          <aside className="cc-drawer" aria-label="Filter products">
-            <div className="cc-drawerhead">
-              <h2>Filters &amp; Sort</h2>
-              <button
-                type="button"
-                className="cc-close"
-                onClick={() => setFilterOpen(false)}
-                aria-label="Close filters"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="cc-drawerbody" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-              <div className="cc-catpage-filter-group">
-                <h3 style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Categories
-                </h3>
-                <div className="cc-catpage-filter-list">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSlug('all')}
-                    className={selectedSlug === 'all' ? 'on' : ''}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '9px 12px',
-                      borderRadius: '10px',
-                      border: '1px solid var(--line)',
-                      background: selectedSlug === 'all' ? 'var(--green)' : 'var(--white)',
-                      color: selectedSlug === 'all' ? '#fff' : 'var(--ink)',
-                      fontWeight: 600,
-                      fontSize: '13.5px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <span>All products</span>
-                  </button>
-                  {mainCategories.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => setSelectedSlug(cat.slug)}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '9px 12px',
-                        borderRadius: '10px',
-                        border: '1px solid var(--line)',
-                        background: selectedSlug === cat.slug ? 'var(--green)' : 'var(--white)',
-                        color: selectedSlug === cat.slug ? '#fff' : 'var(--ink)',
-                        fontWeight: 600,
-                        fontSize: '13.5px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <span>{cat.name}</span>
-                      <small style={{ opacity: 0.8 }}>{cat.productCount}</small>
-                    </button>
-                  ))}
-                  {hasUnder299 ? (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSlug('under-299')}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '9px 12px',
-                        borderRadius: '10px',
-                        border: '1px solid var(--line)',
-                        background: selectedSlug === 'under-299' ? 'var(--green)' : 'var(--white)',
-                        color: selectedSlug === 'under-299' ? '#fff' : 'var(--ink)',
-                        fontWeight: 600,
-                        fontSize: '13.5px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <span>Under ₹299</span>
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="cc-catpage-filter-divider" />
-
-              <div className="cc-catpage-filter-group">
-                <h3 style={{ margin: '0 0 10px', fontSize: '13px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Sort by
-                </h3>
-                <div className="cc-catpage-filter-list">
-                  {SORT_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setSort(opt.value)}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        padding: '9px 12px',
-                        borderRadius: '10px',
-                        border: '1px solid var(--line)',
-                        background: sort === opt.value ? 'var(--green)' : 'var(--white)',
-                        color: sort === opt.value ? '#fff' : 'var(--ink)',
-                        fontWeight: 600,
-                        fontSize: '13.5px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <span>{opt.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="cc-drawerbottom" style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '10px' }}>
-              <button
-                type="button"
-                className="cc-btn outline"
-                onClick={() => {
-                  setSelectedSlug('all');
-                  setSort('default');
-                }}
-              >
-                Reset
-              </button>
-              <button
-                type="button"
-                className="cc-btn"
-                onClick={() => setFilterOpen(false)}
-              >
-                Show {filtered.length} product{filtered.length === 1 ? '' : 's'}
-              </button>
-            </div>
-          </aside>
-        </>
-      ) : null}
     </section>
   );
 }

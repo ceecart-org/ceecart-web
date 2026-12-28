@@ -51,6 +51,8 @@ export interface PublicProductSummary {
   categoryId: number;
   categoryName: string;
   categorySlug: string;
+  subcategoryId: number | null;
+  subcategorySlug: string | null;
   sellingPricePaise: number;
   originalPricePaise: number;
   discountPercent: number;
@@ -286,6 +288,8 @@ interface ProductSummaryRow extends RowDataPacket {
   category_id: number;
   category_name: string;
   category_slug: string;
+  subcategory_id: number | null;
+  subcategory_slug: string | null;
   price: string | number;
   mrp: string | number;
   stock: number;
@@ -312,6 +316,8 @@ function mapProductSummary(r: ProductSummaryRow): PublicProductSummary {
     categoryId: r.category_id,
     categoryName: r.category_name,
     categorySlug: r.category_slug,
+    subcategoryId: r.subcategory_id ?? null,
+    subcategorySlug: r.subcategory_slug ?? null,
     sellingPricePaise: selling,
     originalPricePaise: original,
     discountPercent,
@@ -388,6 +394,7 @@ export async function listPublicProducts(filters: ProductFilterInput = {}): Prom
   const rows = await queryRows<ProductSummaryRow>(
     `SELECT p.id, p.name, p.slug, p.sku, p.category_id,
             c.name AS category_name, c.slug AS category_slug,
+            p.subcategory_id, sc.slug AS subcategory_slug,
             p.price, p.mrp, p.stock, p.has_variants,
             (
               SELECT pi.public_id
