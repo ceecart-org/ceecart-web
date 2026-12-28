@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FileText, HelpCircle, Image as ImageIcon, Plus } from 'lucide-react';
+import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
 import { AdminImageUploader } from '@/components/admin/AdminImageUploader';
 import { CloudinaryImage } from '@/components/storefront/CloudinaryImage';
 import {
@@ -194,14 +195,25 @@ export function ContentManager({
     }
   };
 
+  const [deleteTarget, setDeleteTarget] = useState<{ kind: 'offer' | 'faq'; id: number } | null>(
+    null,
+  );
+  const [deleting, setDeleting] = useState(false);
+
   const removeItem = async (kind: 'offer' | 'faq', id: number) => {
-    if (kind === 'offer' && editingOfferId === id) resetOfferForm();
-    await fetch('/api/admin/content', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind, id }),
-    });
-    await reload();
+    setDeleting(true);
+    try {
+      if (kind === 'offer' && editingOfferId === id) resetOfferForm();
+      await fetch('/api/admin/content', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind, id }),
+      });
+      await reload();
+    } finally {
+      setDeleting(false);
+      setDeleteTarget(null);
+    }
   };
 
   return (
@@ -434,7 +446,7 @@ export function ContentManager({
                           type="button"
                           className="cc-linkbtn"
                           style={{ color: '#b42318' }}
-                          onClick={() => void removeItem('offer', o.id)}
+                          onClick={() => setDeleteTarget({ kind: 'offer', id: o.id })}
                         >
                           Delete
                         </button>
@@ -519,7 +531,7 @@ export function ContentManager({
                         type="button"
                         className="cc-linkbtn"
                         style={{ color: '#b42318' }}
-                        onClick={() => void removeItem('faq', f.id)}
+                        onClick={() => setDeleteTarget({ kind: 'faq', id: f.id })}
                       >
                         Delete
                       </button>
@@ -531,6 +543,19 @@ export function ContentManager({
           </div>
         )}
       </div>
+
+      <AdminConfirmModal
+        open={deleteTarget !== null}
+        title={deleteTarget?.kind === 'offer' ? 'Delete promotional offer?' : 'Delete FAQ?'}
+        message="This item will be permanently removed from the storefront."
+        confirmLabel="Delete"
+        variant="danger"
+        busy={deleting}
+        onConfirm={() => {
+          if (deleteTarget) void removeItem(deleteTarget.kind, deleteTarget.id);
+        }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </>
   );
 }

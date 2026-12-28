@@ -2,9 +2,10 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Package, X } from 'lucide-react';
+import { Package, Trash2, X } from 'lucide-react';
 import { CloudinaryImage } from '@/components/storefront/CloudinaryImage';
 import { useStorefront } from '@/components/storefront/StorefrontContext';
+import { MIN_ORDER_CHECKOUT_PAISE } from '@/lib/utils/checkout-pricing';
 import { formatINR } from '@/lib/utils/money';
 
 export function CartWishlistDrawer() {
@@ -116,55 +117,62 @@ export function CartWishlistDrawer() {
                     <CloudinaryImage
                       src={item.imageUrl}
                       alt={item.name}
-                      width={52}
-                      height={52}
-                      style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                      width={60}
+                      height={60}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                   ) : (
                     <Package size={24} color="var(--muted)" />
                   )}
                 </div>
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <Link
                     href={`/products/${item.slug}`}
                     onClick={closeDrawer}
-                    style={{ fontWeight: 700, display: 'block' }}
+                    style={{ fontWeight: 700, display: 'block', lineHeight: 1.3 }}
                   >
                     {item.name}
                   </Link>
-                  <div style={{ fontSize: '13px', color: 'var(--muted)' }}>
+                  <div style={{ fontSize: '13px', color: 'var(--muted)', marginTop: '2px' }}>
                     {formatINR(item.unitPricePaise)}
                   </div>
-                  <div className="cc-qty">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
+                    <div className="cc-qty" style={{ marginTop: 0 }}>
+                      <button
+                        type="button"
+                        disabled={loadingCart}
+                        onClick={() => void updateCartQty(item.id, item.quantity - 1)}
+                        aria-label="Decrease quantity"
+                      >
+                        −
+                      </button>
+                      <span>{item.quantity}</span>
+                      <button
+                        type="button"
+                        disabled={loadingCart || item.quantity >= item.availableStock}
+                        onClick={() => void updateCartQty(item.id, item.quantity + 1)}
+                        aria-label="Increase quantity"
+                      >
+                        +
+                      </button>
+                    </div>
                     <button
                       type="button"
-                      disabled={loadingCart}
-                      onClick={() => void updateCartQty(item.id, item.quantity - 1)}
-                      aria-label="Decrease quantity"
-                    >
-                      −
-                    </button>
-                    <span>{item.quantity}</span>
-                    <button
-                      type="button"
-                      disabled={loadingCart || item.quantity >= item.availableStock}
-                      onClick={() => void updateCartQty(item.id, item.quantity + 1)}
-                      aria-label="Increase quantity"
-                    >
-                      +
-                    </button>
-                    <button
-                      type="button"
+                      className="cc-remove-btn"
+                      style={{ padding: '4px 9px', fontSize: '12px' }}
                       disabled={loadingCart}
                       onClick={() => void removeCartItem(item.id)}
-                      aria-label="Remove item"
-                      style={{ marginLeft: '6px', color: 'var(--muted)', fontSize: '12px' }}
+                      aria-label={`Remove ${item.name}`}
+                      title="Remove item"
                     >
-                      <X size={14} />
+                      <Trash2 size={13} />
+                      <span>Remove</span>
                     </button>
                   </div>
                 </div>
-                <strong>{formatINR(item.lineTotalPaise)}</strong>
+                <strong style={{ fontSize: '15px', whiteSpace: 'nowrap' }}>
+                  {formatINR(item.lineTotalPaise)}
+                </strong>
               </div>
             ))
           )}
@@ -186,17 +194,27 @@ export function CartWishlistDrawer() {
                 <span>Subtotal</span>
                 <span>{formatINR(cart.subtotalPaise)}</span>
               </div>
-              <p style={{ margin: '0 0 12px', fontSize: '12px', color: 'var(--muted)' }}>
-                Shipping charges and any applicable offers are calculated at checkout.
-              </p>
+              {cart.items.length > 0 && cart.subtotalPaise < MIN_ORDER_CHECKOUT_PAISE ? (
+                <div className="cc-alert error" style={{ margin: '0 0 12px', fontSize: '12.5px' }}>
+                  Minimum order is <strong>{formatINR(MIN_ORDER_CHECKOUT_PAISE)}</strong>. Add{' '}
+                  <strong>{formatINR(MIN_ORDER_CHECKOUT_PAISE - cart.subtotalPaise)}</strong> more to
+                  unlock checkout &amp; free delivery.
+                </div>
+              ) : (
+                <p style={{ margin: '0 0 12px', fontSize: '12px', color: 'var(--green)', fontWeight: 600 }}>
+                  {cart.items.length > 0
+                    ? 'Free delivery unlocked on your order!'
+                    : 'Minimum order ₹399.00 · Free delivery above ₹399.'}
+                </p>
+              )}
               <div style={{ display: 'grid', gap: '8px' }}>
                 <Link
                   href="/checkout"
                   onClick={closeDrawer}
                   className="cc-btn"
-                  aria-disabled={cart.items.length === 0}
+                  aria-disabled={cart.items.length === 0 || cart.subtotalPaise < MIN_ORDER_CHECKOUT_PAISE}
                   style={
-                    cart.items.length === 0
+                    cart.items.length === 0 || cart.subtotalPaise < MIN_ORDER_CHECKOUT_PAISE
                       ? { pointerEvents: 'none', opacity: 0.55 }
                       : undefined
                   }

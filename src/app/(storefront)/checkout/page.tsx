@@ -5,9 +5,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Banknote, CreditCard, Info } from 'lucide-react';
 import { useStorefront } from '@/components/storefront/StorefrontContext';
+import { StateSelect } from '@/components/storefront/StateSelect';
 import { formatINR } from '@/lib/utils/money';
 import {
   calculateCheckoutBreakdown,
+  MIN_ORDER_CHECKOUT_PAISE,
   type PublicCheckoutConfig,
 } from '@/lib/utils/checkout-pricing';
 
@@ -148,15 +150,27 @@ export default function CheckoutPage() {
             Browse products →
           </Link>
         </div>
+      ) : !breakdown.meetsMinimumOrder ? (
+        <div className="cc-empty">
+          <h3>Minimum order {formatINR(MIN_ORDER_CHECKOUT_PAISE)} required</h3>
+          <p>
+            Your current cart subtotal is <strong>{formatINR(cart.subtotalPaise)}</strong>. Add{' '}
+            <strong>{formatINR(breakdown.shortfallPaise)}</strong> more to unlock checkout &amp;
+            free delivery.
+          </p>
+          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '14px' }}>
+            <Link href="/shop" className="cc-btn">
+              Add more products →
+            </Link>
+            <Link href="/cart" className="cc-btn outline">
+              View cart
+            </Link>
+          </div>
+        </div>
       ) : (
         <form
           onSubmit={(e) => void handleCheckoutSubmit(e)}
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(310px, 1fr))',
-            gap: '20px',
-            alignItems: 'start',
-          }}
+          className="cc-checkout-layout"
         >
           <div className="cc-card" style={{ display: 'grid', gap: '16px' }}>
             <h2 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>
@@ -168,7 +182,7 @@ export default function CheckoutPage() {
 
             <div className="cc-contactform">
               <label>
-                Full name
+                Full name *
                 <input
                   type="text"
                   required
@@ -179,18 +193,7 @@ export default function CheckoutPage() {
                 />
               </label>
               <label>
-                Email address
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                />
-              </label>
-              <label>
-                Phone number
+                Phone number *
                 <input
                   type="tel"
                   required
@@ -201,20 +204,21 @@ export default function CheckoutPage() {
                   autoComplete="tel"
                 />
               </label>
-              <label>
-                PIN code
+              <label className="wide">
+                Email address (Optional)
                 <input
-                  type="text"
-                  required
-                  pattern="\d{6}"
-                  value={pincode}
-                  onChange={(e) => setPincode(e.target.value)}
-                  placeholder="6-digit PIN code"
-                  autoComplete="postal-code"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  autoComplete="email"
                 />
+                <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--muted)' }}>
+                  Enter your email address to receive order confirmation and delivery updates.
+                </span>
               </label>
               <label className="wide">
-                Street address
+                Street address *
                 <input
                   type="text"
                   required
@@ -225,26 +229,31 @@ export default function CheckoutPage() {
                 />
               </label>
               <label>
-                City
+                PIN code *
+                <input
+                  type="text"
+                  required
+                  pattern="\d{6}"
+                  value={pincode}
+                  onChange={(e) => setPincode(e.target.value)}
+                  placeholder="6-digit PIN code"
+                  autoComplete="postal-code"
+                />
+              </label>
+              <label>
+                District *
                 <input
                   type="text"
                   required
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  placeholder="City"
+                  placeholder="Enter your district"
                   autoComplete="address-level2"
                 />
               </label>
-              <label>
-                State
-                <input
-                  type="text"
-                  required
-                  value={stateName}
-                  onChange={(e) => setStateName(e.target.value)}
-                  placeholder="State"
-                  autoComplete="address-level1"
-                />
+              <label className="wide">
+                State *
+                <StateSelect value={stateName} onChange={setStateName} required />
               </label>
             </div>
           </div>

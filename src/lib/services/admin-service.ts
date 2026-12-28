@@ -4,6 +4,10 @@ import { executeWrite, queryOne, queryRows } from '@/lib/db/query';
 import { withTransaction } from '@/lib/db/transaction';
 import { recordAuditLog } from '@/lib/services/audit-service';
 import {
+  ensureProductReviewsTable,
+  upsertAdminProductReview,
+} from '@/lib/services/review-service';
+import {
   buildCloudinaryImageUrl,
   deleteCloudinaryAsset,
   getCloudinaryConfig,
@@ -335,9 +339,14 @@ export interface AdminProductRow extends RowDataPacket {
   is_active: number;
   primary_public_id: string | null;
   primary_image_url?: string | null;
+  review_reviewer_name: string | null;
+  review_rating: number | null;
+  review_text: string | null;
+  review_is_active: number | null;
 }
 
 export async function listAdminProducts(): Promise<AdminProductRow[]> {
+  await ensureProductReviewsTable();
   const rows = await queryRows<AdminProductRow>(
     `SELECT p.id, p.category_id, p.subcategory_id, c.name AS category_name,
             sc.name AS subcategory_name, p.name, p.slug, p.sku,
@@ -349,10 +358,15 @@ export async function listAdminProducts(): Promise<AdminProductRow[]> {
               WHERE pi.product_id = p.id
               ORDER BY pi.is_primary DESC, pi.display_order ASC, pi.id ASC
               LIMIT 1
-            ) AS primary_public_id
+            ) AS primary_public_id,
+            pr.reviewer_name AS review_reviewer_name,
+            pr.rating AS review_rating,
+            pr.review_text AS review_text,
+            pr.is_active AS review_is_active
      FROM products p
      INNER JOIN categories c ON c.id = p.category_id
      LEFT JOIN categories sc ON sc.id = p.subcategory_id AND sc.deleted_at IS NULL
+     LEFT JOIN product_reviews pr ON pr.product_id = p.id
      WHERE p.deleted_at IS NULL
      ORDER BY p.id DESC
      LIMIT 100`,
@@ -380,6 +394,10 @@ export async function createAdminProduct(
     metaDescription?: string | null;
     imagePublicId?: string | null;
     isActive: boolean;
+    reviewerName?: string | null;
+    reviewRating?: number | null;
+    reviewText?: string | null;
+    reviewActive?: boolean;
   },
 ): Promise<number> {
   const prefix =
@@ -417,7 +435,7 @@ export async function createAdminProduct(
     throw new ConflictError('A product with this slug already exists');
   }
 
-  return withTransaction(async (tx) => {
+  const createdId = await withTransaction(async (tx) => {
     // Free slug/sku if held by a previously soft-deleted product
     await executeWrite(
       `UPDATE products
@@ -477,6 +495,17 @@ export async function createAdminProduct(
     invalidateStorefrontCache(STOREFRONT_CACHE_TAGS.categories);
     return res.insertId;
   });
+
+  if (input.reviewText?.trim()) {
+    await upsertAdminProductReview(createdId, {
+      reviewerName: input.reviewerName,
+      rating: input.reviewRating,
+      reviewText: input.reviewText,
+      reviewActive: input.reviewActive,
+    }).catch(() => {});
+  }
+
+  return createdId;
 }
 
 export async function updateAdminProduct(
@@ -497,6 +526,10 @@ export async function updateAdminProduct(
     metaTitle?: string | null;
     metaDescription?: string | null;
     imagePublicId?: string | null;
+    reviewerName?: string | null;
+    reviewRating?: number | null;
+    reviewText?: string | null;
+    reviewActive?: boolean;
   },
 ): Promise<void> {
   const fields: string[] = [];
@@ -587,6 +620,20 @@ export async function updateAdminProduct(
     } else if (existingImg) {
       await executeWrite('DELETE FROM product_images WHERE id = ?', [existingImg.cnt]);
     }
+  }
+
+  if (
+    input.reviewText !== undefined ||
+    input.reviewActive !== undefined ||
+    input.reviewerName !== undefined ||
+    input.reviewRating !== undefined
+  ) {
+    await upsertAdminProductReview(id, {
+      reviewerName: input.reviewerName,
+      rating: input.reviewRating,
+      reviewText: input.reviewText,
+      reviewActive: input.reviewActive,
+    });
   }
 
   await recordAuditLog({

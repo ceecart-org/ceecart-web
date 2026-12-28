@@ -20,6 +20,10 @@ const CreateProductSchema = z.object({
   metaDescription: z.string().trim().max(320).optional().nullable(),
   imagePublicId: z.string().trim().max(255).optional().nullable(),
   isActive: z.boolean().default(true),
+  reviewerName: z.string().trim().max(120).optional().nullable(),
+  reviewRating: z.coerce.number().int().min(1).max(5).optional().nullable(),
+  reviewText: z.string().trim().max(2000).optional().nullable(),
+  reviewActive: z.boolean().default(true),
 });
 
 export async function GET() {
