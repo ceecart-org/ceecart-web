@@ -19,12 +19,13 @@ import {
   calculateCheckoutBreakdown,
   getCheckoutConfig,
 } from '@/lib/services/checkout-settings-service';
+import { MIN_ORDER_CHECKOUT_PAISE } from '@/lib/utils/checkout-pricing';
 import { toErrorResponse, ValidationError } from '@/lib/utils/errors';
 
 const CheckoutSchema = z.object({
   paymentMethod: z.enum(['online', 'cod']),
   fullName: z.string().trim().min(2, 'Full name is required').max(120),
-  email: z.string().trim().email('Valid email address is required').max(180),
+  email: z.string().trim().email('Valid email address is required').max(180).optional().or(z.literal('')),
   phone: z
     .string()
     .trim()
@@ -34,7 +35,7 @@ const CheckoutSchema = z.object({
     .trim()
     .regex(/^\d{6}$/, 'Enter a valid 6-digit PIN code'),
   street: z.string().trim().min(4, 'Street address is required').max(300),
-  city: z.string().trim().min(2, 'City is required').max(100),
+  city: z.string().trim().min(2, 'District is required').max(100),
   state: z.string().trim().min(2, 'State is required').max(100),
 });
 
@@ -80,6 +81,12 @@ export async function POST(request: Request) {
       throw new ValidationError('Your cart is empty.');
     }
 
+    if (cart.subtotalPaise < MIN_ORDER_CHECKOUT_PAISE) {
+      throw new ValidationError(
+        'Minimum order amount is ₹399.00 to checkout. Please add more items for free delivery.',
+      );
+    }
+
     for (const item of cart.items) {
       if (item.availableStock < item.quantity) {
         throw new ValidationError(
@@ -117,7 +124,7 @@ export async function POST(request: Request) {
     const initialOrderStatus = breakdown.payableNowPaise > 0 ? 'pending_payment' : 'confirmed';
     const addressSnapshot = JSON.stringify({
       fullName: body.fullName,
-      email: body.email,
+      email: body.email || null,
       phone: body.phone,
       pincode: body.pincode,
       street: body.street,
@@ -241,7 +248,7 @@ export async function POST(request: Request) {
       amountRupees: toRupeesString(breakdown.payableNowPaise),
       productinfo,
       firstname: firstName,
-      email: body.email,
+      email: body.email || 'orders@ceecart.com',
       phone: body.phone,
       surl: callbackUrl,
       furl: callbackUrl,

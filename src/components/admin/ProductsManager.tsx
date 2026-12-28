@@ -4,6 +4,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Package, Plus, Search, Upload } from 'lucide-react';
+import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
 import { AdminImageUploader } from '@/components/admin/AdminImageUploader';
 import { CloudinaryImage } from '@/components/storefront/CloudinaryImage';
 import { formatINR, toPaise } from '@/lib/utils/money';
@@ -33,6 +34,10 @@ interface ProductItem {
   is_active: number;
   primary_public_id?: string | null;
   primary_image_url?: string | null;
+  review_reviewer_name?: string | null;
+  review_rating?: number | null;
+  review_text?: string | null;
+  review_is_active?: number | null;
 }
 
 function toSlug(value: string): string {
@@ -87,6 +92,10 @@ export function ProductsManager({
   const [metaDescription, setMetaDescription] = useState('');
   const [imagePublicId, setImagePublicId] = useState('');
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [reviewerName, setReviewerName] = useState('Verified Buyer');
+  const [reviewRating, setReviewRating] = useState('5');
+  const [reviewText, setReviewText] = useState('');
+  const [reviewActive, setReviewActive] = useState(true);
   const [isActive, setIsActive] = useState(true);
   const [busy, setBusy] = useState(false);
   const [uploadingRowId, setUploadingRowId] = useState<number | null>(null);
@@ -134,6 +143,10 @@ export function ProductsManager({
     setMetaDescription('');
     setImagePublicId('');
     setImagePreviewUrl(null);
+    setReviewerName('Verified Buyer');
+    setReviewRating('5');
+    setReviewText('');
+    setReviewActive(true);
     setIsActive(true);
   };
 
@@ -194,6 +207,10 @@ export function ProductsManager({
         metaDescription: metaDescription.trim() || null,
         imagePublicId: imagePublicId.trim() || null,
         isActive,
+        reviewerName: reviewerName.trim() || 'Verified Buyer',
+        reviewRating: Number(reviewRating) || 5,
+        reviewText: reviewText.trim() || null,
+        reviewActive,
       };
       const url = editingId ? `/api/admin/products/${editingId}` : '/api/admin/products';
       const method = editingId ? 'PATCH' : 'POST';
@@ -239,6 +256,10 @@ export function ProductsManager({
     setMetaDescription(p.meta_description ?? '');
     setImagePublicId(p.primary_public_id ?? '');
     setImagePreviewUrl(p.primary_image_url ?? null);
+    setReviewerName(p.review_reviewer_name ?? 'Verified Buyer');
+    setReviewRating(p.review_rating ? String(p.review_rating) : '5');
+    setReviewText(p.review_text ?? '');
+    setReviewActive(p.review_is_active !== 0);
     setIsActive(p.is_active === 1);
     setMsg(null);
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -253,16 +274,34 @@ export function ProductsManager({
     await reload();
   };
 
-  const handleDelete = async (id: number) => {
-    if (editingId === id) resetForm();
-    const res = await fetch(`/api/admin/products/${id}`, { method: 'DELETE' });
-    if (!res.ok) {
-      const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-      setMsg({ type: 'error', text: json.error?.message ?? 'Failed to delete product' });
-      return;
-    }
-    setMsg({ type: 'success', text: 'Product deleted.' });
+  const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const toggleReviewActive = async (id: number, current: number | null | undefined) => {
+    await fetch(`/api/admin/products/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reviewActive: current !== 1 }),
+    });
     await reload();
+  };
+
+  const handleDelete = async (id: number) => {
+    setDeleting(true);
+    try {
+      if (editingId === id) resetForm();
+      const res = await fetch(`/api/admin/products/${id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        setMsg({ type: 'error', text: json.error?.message ?? 'Failed to delete product' });
+        return;
+      }
+      setMsg({ type: 'success', text: 'Product deleted.' });
+      await reload();
+    } finally {
+      setDeleting(false);
+      setDeleteTargetId(null);
+    }
   };
 
   const handleQuickImageUpload = async (productId: number, file: File) => {
@@ -510,6 +549,71 @@ export function ProductsManager({
             </div>
           </details>
 
+          <div
+            style={{
+              border: '1px solid var(--line)',
+              borderRadius: '12px',
+              padding: '14px',
+              background: '#fbfdfb',
+              display: 'grid',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <strong style={{ fontSize: '13.5px' }}>Product review (optional)</strong>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', fontWeight: 700 }}>
+                <span>Review status:</span>
+                <select
+                  value={reviewActive ? 'active' : 'closed'}
+                  onChange={(e) => setReviewActive(e.target.value === 'active')}
+                  style={{
+                    border: '1px solid var(--line)',
+                    borderRadius: '8px',
+                    padding: '4px 10px',
+                    fontSize: '12.5px',
+                    background: '#fff',
+                  }}
+                >
+                  <option value="active">Active (Visible on storefront)</option>
+                  <option value="closed">Closed (Hidden)</option>
+                </select>
+              </label>
+            </div>
+
+            <div className="adm-form-row">
+              <label className="adm-field">
+                Reviewer name
+                <input
+                  value={reviewerName}
+                  onChange={(e) => setReviewerName(e.target.value)}
+                  placeholder="Verified Buyer"
+                  maxLength={120}
+                />
+              </label>
+              <label className="adm-field">
+                Rating
+                <select value={reviewRating} onChange={(e) => setReviewRating(e.target.value)}>
+                  <option value="5">5 ★ (Excellent)</option>
+                  <option value="4">4 ★ (Very good)</option>
+                  <option value="3">3 ★ (Good)</option>
+                  <option value="2">2 ★ (Fair)</option>
+                  <option value="1">1 ★ (Poor)</option>
+                </select>
+              </label>
+            </div>
+
+            <label className="adm-field">
+              Review text
+              <textarea
+                rows={2}
+                value={reviewText}
+                onChange={(e) => setReviewText(e.target.value)}
+                placeholder="Add a featured customer review for this product..."
+                maxLength={2000}
+              />
+            </label>
+          </div>
+
           {msg ? <div className={`cc-alert ${msg.type}`}>{msg.text}</div> : null}
 
           <div
@@ -684,7 +788,16 @@ export function ProductsManager({
                         <button type="button" className="cc-linkbtn" onClick={() => void toggleActive(p.id, p.is_active)}>
                           {p.is_active === 1 ? 'Deactivate' : 'Activate'}
                         </button>
-                        <button type="button" className="cc-linkbtn" style={{ color: '#b42318' }} onClick={() => void handleDelete(p.id)}>
+                        {p.review_text ? (
+                          <button
+                            type="button"
+                            className="cc-linkbtn"
+                            onClick={() => void toggleReviewActive(p.id, p.review_is_active)}
+                          >
+                            {p.review_is_active === 1 ? 'Close review' : 'Activate review'}
+                          </button>
+                        ) : null}
+                        <button type="button" className="cc-linkbtn" style={{ color: '#b42318' }} onClick={() => setDeleteTargetId(p.id)}>
                           Delete
                         </button>
                       </div>
@@ -696,6 +809,19 @@ export function ProductsManager({
           </div>
         )}
       </div>
+
+      <AdminConfirmModal
+        open={deleteTargetId !== null}
+        title="Delete product?"
+        message="This product will be removed from your catalog and storefront."
+        confirmLabel="Delete product"
+        variant="danger"
+        busy={deleting}
+        onConfirm={() => {
+          if (deleteTargetId !== null) void handleDelete(deleteTargetId);
+        }}
+        onCancel={() => setDeleteTargetId(null)}
+      />
     </>
   );
 }

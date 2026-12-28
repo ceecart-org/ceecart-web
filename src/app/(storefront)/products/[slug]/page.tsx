@@ -5,6 +5,7 @@ import {
   getCachedProductDetail,
   getCachedProductList,
 } from '@/lib/services/storefront-cache';
+import { getActiveProductReviews } from '@/lib/services/review-service';
 import { ProductDetailClient } from '@/components/storefront/ProductDetailClient';
 import { ProductCard } from '@/components/storefront/ProductCard';
 
@@ -33,20 +34,23 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  const relatedRes = await getCachedProductList(
-    product.categorySlug,
-    undefined,
-    undefined,
-    false,
-    'default',
-    6,
-  ).catch(() => ({ items: [], total: 0, page: 1, limit: 6 }));
+  const [relatedRes, reviews] = await Promise.all([
+    getCachedProductList(
+      product.categorySlug,
+      undefined,
+      undefined,
+      false,
+      'default',
+      6,
+    ).catch(() => ({ items: [], total: 0, page: 1, limit: 6 })),
+    getActiveProductReviews(product.id).catch(() => []),
+  ]);
 
   const related = relatedRes.items.filter((p) => p.id !== product.id).slice(0, 6);
 
   return (
     <main className="wrap" style={{ paddingTop: '24px' }}>
-      <ProductDetailClient product={product} />
+      <ProductDetailClient product={product} reviews={reviews} />
 
       {related.length > 0 ? (
         <section className="cc-section">

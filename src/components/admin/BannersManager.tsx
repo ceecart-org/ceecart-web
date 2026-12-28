@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Image as ImageIcon } from 'lucide-react';
+import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
 import { AdminImageUploader } from '@/components/admin/AdminImageUploader';
 import { CloudinaryImage } from '@/components/storefront/CloudinaryImage';
 import {
@@ -124,10 +125,19 @@ export function BannersManager({
     await reload();
   };
 
+  const [deleteTargetId, setDeleteTargetId] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
   const handleDelete = async (id: number) => {
-    if (editingId === id) resetForm();
-    await fetch(`/api/admin/banners/${id}`, { method: 'DELETE' });
-    await reload();
+    setDeleting(true);
+    try {
+      if (editingId === id) resetForm();
+      await fetch(`/api/admin/banners/${id}`, { method: 'DELETE' });
+      await reload();
+    } finally {
+      setDeleting(false);
+      setDeleteTargetId(null);
+    }
   };
 
   return (
@@ -319,7 +329,7 @@ export function BannersManager({
                             type="button"
                             className="cc-linkbtn"
                             style={{ color: '#b42318' }}
-                            onClick={() => void handleDelete(b.id)}
+                            onClick={() => setDeleteTargetId(b.id)}
                           >
                             Delete
                           </button>
@@ -333,6 +343,19 @@ export function BannersManager({
           )}
         </div>
       </div>
+
+      <AdminConfirmModal
+        open={deleteTargetId !== null}
+        title="Delete hero banner?"
+        message="This banner will be permanently removed from the storefront."
+        confirmLabel="Delete banner"
+        variant="danger"
+        busy={deleting}
+        onConfirm={() => {
+          if (deleteTargetId !== null) void handleDelete(deleteTargetId);
+        }}
+        onCancel={() => setDeleteTargetId(null)}
+      />
     </>
   );
 }

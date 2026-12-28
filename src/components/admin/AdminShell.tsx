@@ -18,6 +18,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { AdminConfirmModal } from '@/components/admin/AdminConfirmModal';
 
 interface AdminShellProps {
   adminName: string;
@@ -54,17 +55,25 @@ export function AdminShell({ adminName, adminEmail, roleName, children }: AdminS
   const pathname = usePathname();
   const router = useRouter();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const handleLogout = async () => {
-    await fetch('/api/admin/auth/logout', { method: 'POST' });
-    router.push('/admin/login');
-    router.refresh();
+    setLoggingOut(true);
+    try {
+      await fetch('/api/admin/auth/logout', { method: 'POST' });
+      router.push('/admin/login');
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+      setLogoutModalOpen(false);
+    }
   };
 
   return (
     <>
       <header className="adm-header">
-        <div className="wrap adm-header-inner">
+        <div className="adm-header-inner">
           <div className="adm-brand">
             <Link href="/admin" className="adm-logo-pill">
               <Image
@@ -108,7 +117,7 @@ export function AdminShell({ adminName, adminEmail, roleName, children }: AdminS
         </div>
       </header>
 
-      <div className="wrap adm-shell">
+      <div className="adm-shell">
         <aside className={`adm-sidebar ${mobileNavOpen ? 'open' : ''}`}>
           <div className="adm-profile">
             <span className="adm-role-pill">{roleName}</span>
@@ -148,11 +157,11 @@ export function AdminShell({ adminName, adminEmail, roleName, children }: AdminS
             </div>
           ))}
 
-          <div style={{ borderTop: '1px solid var(--line)', paddingTop: '12px' }}>
+          <div className="adm-sidebar-foot">
             <button
               type="button"
               className="adm-signout"
-              onClick={() => void handleLogout()}
+              onClick={() => setLogoutModalOpen(true)}
             >
               <LogOut size={16} />
               <span>Sign out</span>
@@ -162,6 +171,18 @@ export function AdminShell({ adminName, adminEmail, roleName, children }: AdminS
 
         <main className="adm-main">{children}</main>
       </div>
+
+      <AdminConfirmModal
+        open={logoutModalOpen}
+        title="Sign out of Admin Console?"
+        message="You will be signed out of your administrator session and redirected to the login page."
+        confirmLabel="Sign out"
+        variant="danger"
+        icon="logout"
+        busy={loggingOut}
+        onConfirm={() => void handleLogout()}
+        onCancel={() => setLogoutModalOpen(false)}
+      />
     </>
   );
 }

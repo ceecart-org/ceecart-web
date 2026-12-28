@@ -40,8 +40,8 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
       Number.isFinite(maxPricePaise) ? maxPricePaise : undefined,
       params.deals === 'true',
       sort,
-      50,
-    ).catch(() => ({ items: [], total: 0, page: 1, limit: 50 })),
+      200,
+    ).catch(() => ({ items: [], total: 0, page: 1, limit: 200 })),
     getCachedUnder299Check().catch(() => ({
       items: [],
       total: 0,

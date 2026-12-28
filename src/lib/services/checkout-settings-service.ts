@@ -3,6 +3,7 @@ import type { RowDataPacket } from 'mysql2/promise';
 import { executeWrite, queryOne } from '@/lib/db/query';
 import {
   calculateCheckoutBreakdown,
+  MIN_ORDER_CHECKOUT_PAISE,
   type PublicCheckoutConfig,
 } from '@/lib/utils/checkout-pricing';
 
@@ -35,7 +36,7 @@ const DEFAULT_CONFIG: PublicCheckoutConfig = {
   maxOrderPaise: null,
   shippingEnabled: true,
   flatRatePaise: 0,
-  freeShippingThresholdPaise: 0,
+  freeShippingThresholdPaise: MIN_ORDER_CHECKOUT_PAISE,
   estimatedDaysText: '3–5 business days',
 };
 
