@@ -1,6 +1,7 @@
 import 'server-only';
 import crypto from 'node:crypto';
 import { getServerEnv } from '@/config/env';
+import { ValidationError } from '@/lib/utils/errors';
 
 export interface PayUConfig {
   configured: boolean;
@@ -20,6 +21,13 @@ const PAYU_ENDPOINTS = {
   },
 } as const;
 
+function isPlaceholderCredential(value: string | undefined): boolean {
+  if (!value) return true;
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  return /^(your_|replace_|changeme|demo_|xxx)/i.test(trimmed);
+}
+
 /**
  * Returns sanitized PayU gateway configuration status without exposing merchant secrets.
  */
@@ -27,7 +35,9 @@ export function getPayUConfig(): PayUConfig {
   const env = getServerEnv();
   const endpoints = PAYU_ENDPOINTS[env.PAYU_ENV];
   return {
-    configured: Boolean(env.PAYU_MERCHANT_KEY && env.PAYU_MERCHANT_SALT),
+    configured:
+      !isPlaceholderCredential(env.PAYU_MERCHANT_KEY) &&
+      !isPlaceholderCredential(env.PAYU_MERCHANT_SALT),
     environment: env.PAYU_ENV,
     checkoutUrl: endpoints.checkoutUrl,
     verifyUrl: endpoints.verifyUrl,
@@ -67,8 +77,10 @@ export function buildSignedPayUCheckout(input: {
   const env = getServerEnv();
   const key = env.PAYU_MERCHANT_KEY;
   const salt = env.PAYU_MERCHANT_SALT;
-  if (!key || !salt) {
-    throw new Error('PayU merchant credentials are not configured.');
+  if (!key || !salt || isPlaceholderCredential(key) || isPlaceholderCredential(salt)) {
+    throw new ValidationError(
+      'PayU merchant credentials are not configured yet. Please set your real PAYU_MERCHANT_KEY and PAYU_MERCHANT_SALT in .env.local.',
+    );
   }
 
   const hashString = [

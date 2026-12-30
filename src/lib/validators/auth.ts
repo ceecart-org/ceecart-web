@@ -24,10 +24,17 @@ export const VerifyEmailSchema = z.object({
 
 export const ForgotPasswordSchema = z.object({
   email: emailSchema,
+  mode: z.enum(['link', 'otp']).optional(),
 });
 
 export const ResetPasswordSchema = z.object({
   token: z.string().trim().min(32).max(128),
+  newPassword: passwordSchema,
+});
+
+export const ResetPasswordOtpSchema = z.object({
+  email: emailSchema,
+  otp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit OTP code sent to your email'),
   newPassword: passwordSchema,
 });
 

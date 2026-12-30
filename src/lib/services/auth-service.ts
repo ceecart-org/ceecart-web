@@ -1,4 +1,5 @@
 import 'server-only';
+import crypto from 'node:crypto';
 import type { RowDataPacket } from 'mysql2/promise';
 import { getServerEnv } from '@/config/env';
 import { executeWrite, queryOne } from '@/lib/db/query';
@@ -225,6 +226,97 @@ export async function resetCustomerPassword(rawToken: string, newPassword: strin
     const record = rows[0];
     if (!record || record.used_at !== null || new Date(record.expires_at).getTime() <= Date.now()) {
       throw new ValidationError('Invalid or expired password reset token');
+    }
+
+    await conn.execute(
+      'UPDATE password_resets SET used_at = UTC_TIMESTAMP() WHERE id = ?',
+      [record.id],
+    );
+    await conn.execute(
+      'UPDATE users SET password_hash = ? WHERE id = ?',
+      [newHash, record.user_id],
+    );
+
+    return record.user_id;
+  });
+
+  await revokeAllSubjectSessions('customer', userId);
+}
+
+const OTP_RESET_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+export async function requestCustomerPasswordResetOtp(email: string): Promise<void> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const user = await queryOne<UserAuthRow>(
+    'SELECT id, email, full_name, is_active FROM users WHERE email = ? LIMIT 1',
+    [normalizedEmail],
+  );
+
+  // Anti-enumeration: silently return if user does not exist or is inactive
+  if (!user || user.is_active !== 1) {
+    return;
+  }
+
+  // Invalidate any prior unused reset OTPs/tokens for this customer
+  await executeWrite(
+    `UPDATE password_resets
+     SET used_at = UTC_TIMESTAMP()
+     WHERE user_type = 'customer' AND user_id = ? AND used_at IS NULL`,
+    [user.id],
+  );
+
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const tokenHash = hashToken(`${normalizedEmail}:${otp}`);
+  const expiresAt = new Date(Date.now() + OTP_RESET_TTL_MS);
+
+  await executeWrite(
+    `INSERT INTO password_resets (user_type, user_id, token_hash, expires_at)
+     VALUES ('customer', ?, ?, ?)`,
+    [user.id, tokenHash, expiresAt],
+  );
+
+  await enqueueAndSendTransactionalEmail({
+    idempotencyKey: `customer_pw_otp:${user.id}:${tokenHash.slice(0, 16)}`,
+    eventType: 'customer_password_reset_otp',
+    toEmail: user.email,
+    toName: user.full_name,
+    subject: 'Your CeeCart Password Reset OTP',
+    htmlContent: `
+      <div style="font-family:system-ui,-apple-system,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e5ebe6;border-radius:14px;">
+        <h2 style="margin:0 0 8px;color:#135029;">CeeCart Password Reset</h2>
+        <p style="margin:0 0 16px;color:#3f4f45;font-size:14px;">Hello ${user.full_name}, use the 6-digit verification code below to reset your CeeCart account password:</p>
+        <div style="font-size:28px;font-weight:800;letter-spacing:6px;text-align:center;padding:14px 20px;background:#f3f9f5;border:1px solid #cfe3d5;border-radius:10px;color:#0d3a20;margin-bottom:16px;">
+          ${otp}
+        </div>
+        <p style="margin:0;color:#6b7a70;font-size:12.5px;">This OTP expires in 10 minutes. If you did not request a password reset, you can safely ignore this email.</p>
+      </div>
+    `,
+    textContent: `Hello ${user.full_name}, your CeeCart password reset OTP is ${otp}. It expires in 10 minutes.`,
+  });
+}
+
+export async function resetCustomerPasswordWithOtp(
+  email: string,
+  otp: string,
+  newPassword: string,
+): Promise<void> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const cleanOtp = otp.trim();
+  const tokenHash = hashToken(`${normalizedEmail}:${cleanOtp}`);
+  const newHash = await hashPassword(newPassword);
+
+  const userId = await withTransaction(async (conn) => {
+    const [rows] = await conn.execute<TokenRow[]>(
+      `SELECT id, user_id, expires_at, used_at
+       FROM password_resets
+       WHERE token_hash = ? AND user_type = 'customer'
+       LIMIT 1
+       FOR UPDATE`,
+      [tokenHash],
+    );
+    const record = rows[0];
+    if (!record || record.used_at !== null || new Date(record.expires_at).getTime() <= Date.now()) {
+      throw new ValidationError('Invalid or expired OTP code. Please request a new OTP.');
     }
 
     await conn.execute(
