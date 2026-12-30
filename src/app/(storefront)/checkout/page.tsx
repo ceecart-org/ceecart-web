@@ -367,12 +367,7 @@ export default function CheckoutPage() {
                   <span>Pay {formatINR(breakdown.totalPaise)} in cash on delivery.</span>
                 )}
               </div>
-            ) : (
-              <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--muted)' }}>
-                Pay {formatINR(breakdown.totalPaise)} securely via UPI, Credit/Debit Card, or Net
-                Banking on PayU.
-              </p>
-            )}
+            ) : null}
 
             {errorMsg ? <div className="cc-alert error">{errorMsg}</div> : null}
 
@@ -383,12 +378,12 @@ export default function CheckoutPage() {
               disabled={submitting || (paymentMethod === 'cod' && !breakdown.codEligible)}
             >
               {submitting
-                ? 'Redirecting to PayU...'
+                ? 'Redirecting...'
                 : paymentMethod === 'cod'
                   ? breakdown.payableNowPaise > 0
-                    ? `Pay ${formatINR(breakdown.payableNowPaise)} Advance via PayU →`
-                    : 'Confirm COD order →'
-                  : `Pay ${formatINR(breakdown.payableNowPaise)} via PayU →`}
+                    ? `Pay ${formatINR(breakdown.payableNowPaise)} Advance`
+                    : 'Confirm COD order'
+                  : `Pay ${formatINR(breakdown.payableNowPaise)}`}
             </button>
 
             <Link href="/cart" className="cc-btn outline" style={{ width: '100%' }}>

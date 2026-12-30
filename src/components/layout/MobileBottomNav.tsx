@@ -8,7 +8,7 @@ import { useStorefront } from '@/components/storefront/StorefrontContext';
 
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const { cart, wishlist, openDrawer } = useStorefront();
+  const { cart, wishlist, wishlistAuthenticated, openDrawer, openAuthModal } = useStorefront();
 
   const isHome = pathname === '/';
   const isCategory = pathname.startsWith('/categories');
@@ -52,10 +52,21 @@ export function MobileBottomNav() {
         <span>Favorite</span>
       </button>
 
-      <Link href="/account" className={`cc-bottom-item ${isAccount ? 'active' : ''}`}>
-        <User size={20} strokeWidth={2} />
-        <span>Profile</span>
-      </Link>
+      {wishlistAuthenticated ? (
+        <Link href="/account" className={`cc-bottom-item ${isAccount ? 'active' : ''}`}>
+          <User size={20} strokeWidth={2} />
+          <span>Profile</span>
+        </Link>
+      ) : (
+        <button
+          type="button"
+          className={`cc-bottom-item ${isAccount ? 'active' : ''}`}
+          onClick={() => openAuthModal('login')}
+        >
+          <User size={20} strokeWidth={2} />
+          <span>Profile</span>
+        </button>
+      )}
     </nav>
   );
 }

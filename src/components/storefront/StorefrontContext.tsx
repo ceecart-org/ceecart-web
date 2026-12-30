@@ -4,15 +4,19 @@ import React, { createContext, useCallback, useContext, useEffect, useState } fr
 import type { CartView, WishlistItemView } from '@/lib/services/cart-wishlist-service';
 
 type DrawerMode = 'cart' | 'wish' | null;
+export type AuthModalMode = 'login' | 'register' | 'forgot' | null;
 
 interface StorefrontContextValue {
   cart: CartView;
   wishlist: WishlistItemView[];
   wishlistAuthenticated: boolean;
   drawerMode: DrawerMode;
+  authModalMode: AuthModalMode;
   loadingCart: boolean;
   openDrawer: (mode: 'cart' | 'wish') => void;
   closeDrawer: () => void;
+  openAuthModal: (mode?: 'login' | 'register' | 'forgot') => void;
+  closeAuthModal: () => void;
   addToCart: (productId: number, variantId?: number | null, quantity?: number) => Promise<void>;
   updateCartQty: (itemId: number, quantity: number) => Promise<void>;
   removeCartItem: (itemId: number) => Promise<void>;
@@ -30,6 +34,7 @@ export function StorefrontProvider({ children }: { children: React.ReactNode }) 
   const [wishlist, setWishlist] = useState<WishlistItemView[]>([]);
   const [wishlistAuthenticated, setWishlistAuthenticated] = useState(false);
   const [drawerMode, setDrawerMode] = useState<DrawerMode>(null);
+  const [authModalMode, setAuthModalMode] = useState<AuthModalMode>(null);
   const [loadingCart, setLoadingCart] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -190,6 +195,15 @@ export function StorefrontProvider({ children }: { children: React.ReactNode }) 
     [showToast],
   );
 
+  const openAuthModal = useCallback((mode: 'login' | 'register' | 'forgot' = 'login') => {
+    setDrawerMode(null);
+    setAuthModalMode(mode);
+  }, []);
+
+  const closeAuthModal = useCallback(() => {
+    setAuthModalMode(null);
+  }, []);
+
   return (
     <StorefrontContext.Provider
       value={{
@@ -197,9 +211,12 @@ export function StorefrontProvider({ children }: { children: React.ReactNode }) 
         wishlist,
         wishlistAuthenticated,
         drawerMode,
+        authModalMode,
         loadingCart,
         openDrawer,
         closeDrawer,
+        openAuthModal,
+        closeAuthModal,
         addToCart,
         updateCartQty,
         removeCartItem,

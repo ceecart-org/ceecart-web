@@ -102,11 +102,11 @@ export async function getAdminDashboardStats(): Promise<AdminDashboardStats> {
       queryOne<CountRow>('SELECT COUNT(*) AS cnt FROM users WHERE deleted_at IS NULL'),
       queryOne<OrderStatsRow>(
         `SELECT COUNT(*) AS total_orders,
-                SUM(CASE WHEN order_status = 'pending' THEN 1 ELSE 0 END) AS pending_orders,
+                SUM(CASE WHEN order_status IN ('pending_payment', 'confirmed', 'processing') THEN 1 ELSE 0 END) AS pending_orders,
                 COALESCE(SUM(CASE WHEN order_status != 'cancelled' THEN total_amount ELSE 0 END), 0) AS gross_sales,
-                COALESCE(SUM(CASE WHEN payment_method = 'payu' AND payment_status = 'paid' THEN total_amount ELSE 0 END), 0) AS collected_online,
-                COALESCE(SUM(CASE WHEN payment_method = 'cod' AND payment_status IN ('advance_paid','paid') THEN cod_advance_amount ELSE 0 END), 0) AS cod_advance,
-                COALESCE(SUM(CASE WHEN payment_method = 'cod' AND order_status NOT IN ('cancelled','delivered') THEN remaining_cod_amount ELSE 0 END), 0) AS remaining_cod
+                COALESCE(SUM(CASE WHEN payment_method = 'payu_prepaid' AND payment_status = 'paid' THEN total_amount ELSE 0 END), 0) AS collected_online,
+                COALESCE(SUM(CASE WHEN payment_method IN ('cod', 'cod_advance') AND payment_status IN ('advance_paid','paid') THEN cod_advance_amount ELSE 0 END), 0) AS cod_advance,
+                COALESCE(SUM(CASE WHEN payment_method IN ('cod', 'cod_advance') AND order_status NOT IN ('cancelled','delivered') THEN remaining_cod_amount ELSE 0 END), 0) AS remaining_cod
          FROM orders`,
       ),
       queryRows<RecentOrderRow>(
