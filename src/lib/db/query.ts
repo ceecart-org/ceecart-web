@@ -6,6 +6,41 @@ import { getDbPool } from '@/lib/db/pool';
 export type SqlParam = string | number | boolean | null | Date;
 export type DbExecutor = Pick<PoolConnection, 'execute'>;
 
+const TRANSIENT_DB_CODES = new Set([
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ECONNRESET',
+  'ECONNREFUSED',
+  'ETIMEDOUT',
+  'PROTOCOL_CONNECTION_LOST',
+]);
+
+function isTransientDbError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' && TRANSIENT_DB_CODES.has(code);
+}
+
+async function runWithTransientRetry<R>(
+  fn: () => Promise<R>,
+  allowRetry: boolean,
+): Promise<R> {
+  const maxAttempts = allowRetry ? 3 : 1;
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      lastError = error;
+      if (attempt >= maxAttempts || !isTransientDbError(error)) {
+        throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, attempt * 250));
+    }
+  }
+  throw lastError;
+}
+
 /**
  * Executes a parameterized SELECT query and returns typed rows.
  */
@@ -15,8 +50,10 @@ export async function queryRows<T extends RowDataPacket>(
   executor?: DbExecutor,
 ): Promise<T[]> {
   const target = executor ?? getDbPool();
-  const [rows] = await target.execute<T[]>(sql, params);
-  return rows;
+  return runWithTransientRetry(async () => {
+    const [rows] = await target.execute<T[]>(sql, params);
+    return rows;
+  }, !executor);
 }
 
 /**

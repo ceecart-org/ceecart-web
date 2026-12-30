@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronRight, Heart, Menu, Package, Search, ShoppingCart, User, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Heart, Menu, Package, Search, ShoppingCart, User, X } from 'lucide-react';
 import type { PublicProductSummary } from '@/lib/services/storefront-service';
 import { CloudinaryImage } from '@/components/storefront/CloudinaryImage';
 import { useStorefront } from '@/components/storefront/StorefrontContext';
@@ -12,9 +12,10 @@ import { formatINR } from '@/lib/utils/money';
 
 export function StoreHeader() {
   const router = useRouter();
-  const { cart, wishlist, openDrawer } = useStorefront();
+  const { cart, wishlist, wishlistAuthenticated, openDrawer, openAuthModal } = useStorefront();
   const [query, setQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileCatsOpen, setMobileCatsOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [desktopSearchFocused, setDesktopSearchFocused] = useState(false);
   const [suggestions, setSuggestions] = useState<PublicProductSummary[]>([]);
@@ -165,10 +166,22 @@ export function StoreHeader() {
         </div>
 
         <div className="cc-actions">
-          <Link className="cc-action" href="/account" aria-label="Account">
-            <User size={22} strokeWidth={1.9} />
-            <span>Account</span>
-          </Link>
+          {wishlistAuthenticated ? (
+            <Link className="cc-action" href="/account" aria-label="Account">
+              <User size={22} strokeWidth={1.9} />
+              <span>Account</span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="cc-action"
+              onClick={() => openAuthModal('login')}
+              aria-label="Sign in"
+            >
+              <User size={22} strokeWidth={1.9} />
+              <span>Account</span>
+            </button>
+          )}
           <button
             type="button"
             className="cc-action"
@@ -265,49 +278,92 @@ export function StoreHeader() {
               </button>
             </div>
 
-            <Link
-              href="/account"
-              className="cc-mobile-account"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <span className="cc-mobile-account-icon">
-                <User size={19} strokeWidth={2} />
-              </span>
-              <span>
-                <strong>Account</strong>
-                <small>Profile, orders &amp; addresses</small>
-              </span>
-              <ChevronRight size={17} color="var(--muted)" style={{ marginLeft: 'auto' }} />
-            </Link>
+            {wishlistAuthenticated ? (
+              <Link
+                href="/account"
+                className="cc-mobile-account"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <span className="cc-mobile-account-icon">
+                  <User size={19} strokeWidth={2} />
+                </span>
+                <span>
+                  <strong>Account</strong>
+                  <small>Profile, orders &amp; addresses</small>
+                </span>
+                <ChevronRight size={17} color="var(--muted)" style={{ marginLeft: 'auto' }} />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className="cc-mobile-account"
+                style={{ width: 'calc(100% - 32px)', textAlign: 'left', cursor: 'pointer' }}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  openAuthModal('login');
+                }}
+              >
+                <span className="cc-mobile-account-icon">
+                  <User size={19} strokeWidth={2} />
+                </span>
+                <span>
+                  <strong>Sign in / Create account</strong>
+                  <small>Profile, orders &amp; wishlist</small>
+                </span>
+                <ChevronRight size={17} color="var(--muted)" style={{ marginLeft: 'auto' }} />
+              </button>
+            )}
 
             <div className="cc-mobile-links">
-              <div className="cc-mobile-section-label">Shop</div>
               <Link href="/" onClick={() => setMobileMenuOpen(false)}>
                 Home
               </Link>
-              <Link href="/categories" onClick={() => setMobileMenuOpen(false)}>
-                All Categories
-              </Link>
+
+              <div className="cc-mobile-acc">
+                <button
+                  type="button"
+                  className="cc-mobile-acc-trigger"
+                  aria-expanded={mobileCatsOpen}
+                  onClick={() => setMobileCatsOpen((v) => !v)}
+                >
+                  <span>All Categories</span>
+                  <ChevronDown
+                    size={16}
+                    className={`cc-mobile-acc-chevron${mobileCatsOpen ? ' open' : ''}`}
+                  />
+                </button>
+                {mobileCatsOpen ? (
+                  <div className="cc-mobile-acc-panel">
+                    <Link href="/categories" onClick={() => setMobileMenuOpen(false)}>
+                      View all categories
+                    </Link>
+                    <Link href="/categories/fashion" onClick={() => setMobileMenuOpen(false)}>
+                      Fashion
+                    </Link>
+                    <Link href="/categories/home-kitchen" onClick={() => setMobileMenuOpen(false)}>
+                      Home &amp; Kitchen
+                    </Link>
+                    <Link href="/categories/electronics" onClick={() => setMobileMenuOpen(false)}>
+                      Electronics
+                    </Link>
+                    <Link href="/categories/kids-toys" onClick={() => setMobileMenuOpen(false)}>
+                      Kids &amp; Toys
+                    </Link>
+                    <Link
+                      href="/categories/beauty-personal-care"
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      Beauty &amp; Care
+                    </Link>
+                  </div>
+                ) : null}
+              </div>
+
               <Link href="/shop" onClick={() => setMobileMenuOpen(false)}>
                 Shop
               </Link>
               <Link href="/products?sort=default" onClick={() => setMobileMenuOpen(false)}>
                 New Arrivals
-              </Link>
-              <Link href="/categories/fashion" onClick={() => setMobileMenuOpen(false)}>
-                Fashion
-              </Link>
-              <Link href="/categories/home-kitchen" onClick={() => setMobileMenuOpen(false)}>
-                Home &amp; Kitchen
-              </Link>
-              <Link href="/categories/electronics" onClick={() => setMobileMenuOpen(false)}>
-                Electronics
-              </Link>
-              <Link href="/categories/kids-toys" onClick={() => setMobileMenuOpen(false)}>
-                Kids &amp; Toys
-              </Link>
-              <Link href="/categories/beauty-personal-care" onClick={() => setMobileMenuOpen(false)}>
-                Beauty &amp; Care
               </Link>
               <Link
                 href="/products?deals=true"
@@ -320,6 +376,22 @@ export function StoreHeader() {
               <div className="cc-mobile-section-label" style={{ marginTop: '14px' }}>
                 Help &amp; Info
               </div>
+              {wishlistAuthenticated ? (
+                <Link href="/account" onClick={() => setMobileMenuOpen(false)}>
+                  Account
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="cc-mobile-link-btn"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    openAuthModal('login');
+                  }}
+                >
+                  Account
+                </button>
+              )}
               <Link href="/track-order" onClick={() => setMobileMenuOpen(false)}>
                 Track Order
               </Link>
